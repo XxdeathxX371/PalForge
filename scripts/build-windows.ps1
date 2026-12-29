@@ -25,6 +25,6 @@ Write-Host "==> Smoke-testing palforge-bridge.exe..." -ForegroundColor Cyan
 Write-Host "==> Packaging Electron Windows installer & portable .exe..." -ForegroundColor Cyan
 $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
 npm install --no-save --legacy-peer-deps electron electron-builder
-npx electron-builder --win --x64 -c.publish=null
+npx electron-builder --win --x64 --publish never
 
 Write-Host "==> Done! Check the .\release\ folder for your .exe files." -ForegroundColor Green
