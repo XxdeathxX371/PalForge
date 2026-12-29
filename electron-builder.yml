@@ -4,6 +4,7 @@ copyright: Copyright © 2026 PalForge
 directories:
   buildResources: build
   output: release
+publish: never
 files:
   - electron/**/*
   - dist/**/*
