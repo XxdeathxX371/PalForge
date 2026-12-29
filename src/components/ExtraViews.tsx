@@ -18,6 +18,10 @@ export function SettingsView({
   onChangeLocale,
   experimentalMode,
   onToggleExperimentalMode,
+  saveMode,
+  onChangeSaveMode,
+  autoBackup,
+  onChangeAutoBackup,
   onCloseSave,
   hasWorld,
   saveHealth,
@@ -30,6 +34,10 @@ export function SettingsView({
   onChangeLocale: (l: SupportedLocale) => void;
   experimentalMode: boolean;
   onToggleExperimentalMode: () => void;
+  saveMode: 'zip' | 'direct';
+  onChangeSaveMode: (m: 'zip' | 'direct') => void;
+  autoBackup: boolean;
+  onChangeAutoBackup: (enabled: boolean) => void;
   onCloseSave: () => void;
   hasWorld: boolean;
   saveHealth: SaveHealthStatus | null;
@@ -119,6 +127,78 @@ export function SettingsView({
               </span>
             </div>
           )}
+        </div>
+
+        <div className="border-t border-slate-200 py-3 dark:border-[#232938]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold">Save Mode</div>
+              <div className="mt-0.5 text-xs text-slate-500">
+                {saveMode === 'direct'
+                  ? 'Direct In-Place Write: Updates original save files directly on disk when saving (with automatic safety backup in backend/backups/).'
+                  : 'ZIP Download Archive: Prepares a downloadable .zip archive of patched save files (safest for web usage).'}
+              </div>
+            </div>
+            <div className="flex rounded-md border border-slate-300 bg-slate-50 p-0.5 dark:border-[#2d3548] dark:bg-[#151923]">
+              <button
+                type="button"
+                onClick={() => onChangeSaveMode('zip')}
+                className={`rounded px-3 py-1 text-xs font-semibold transition-colors ${
+                  saveMode === 'zip'
+                    ? 'bg-blue-600 text-white shadow'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                }`}
+              >
+                ZIP Download
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeSaveMode('direct')}
+                className={`rounded px-3 py-1 text-xs font-semibold transition-colors ${
+                  saveMode === 'direct'
+                    ? 'bg-blue-600 text-white shadow'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                }`}
+              >
+                Direct In-Place
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t border-slate-200 py-3 dark:border-[#232938]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <span>Automatic Save Backups</span>
+                {autoBackup && (
+                  <span className="rounded border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-300">
+                    Active
+                  </span>
+                )}
+              </div>
+              <div className="mt-0.5 text-xs text-slate-500">
+                {autoBackup
+                  ? 'Automatically creates timestamped snapshots in backend/backups/ and local .bak files before writing changes.'
+                  : 'Disabled: Save files will be updated directly without creating backup snapshots.'}
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={autoBackup}
+              onClick={() => onChangeAutoBackup(!autoBackup)}
+              className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                autoBackup ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-[#2a3142]'
+              }`}
+            >
+              <span
+                className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                  autoBackup ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 py-3 dark:border-[#232938]">

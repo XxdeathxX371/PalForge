@@ -75,6 +75,8 @@ import type {
 const SAVE_KEY = 'palstudio_v15_world';
 const THEME_KEY = 'palstudio_v15_theme';
 const EXPERIMENTAL_KEY = 'palstudio_experimental_mode';
+const SAVE_MODE_KEY = 'palforge_v15_save_mode';
+const AUTO_BACKUP_KEY = 'palforge_v15_auto_backup';
 const PLAYER_PRESETS_KEY = 'palstudio_v15_player_presets';
 const PASSIVE_PRESETS_KEY = 'palstudio_v15_passive_presets';
 const ACTIVE_PRESETS_KEY = 'palstudio_v15_active_presets';
@@ -85,6 +87,25 @@ function loadExperimentalMode(): boolean {
     return window.localStorage.getItem(EXPERIMENTAL_KEY) === 'true';
   } catch {
     return false;
+  }
+}
+
+function loadSaveMode(): 'zip' | 'direct' {
+  try {
+    const m = window.localStorage.getItem(SAVE_MODE_KEY);
+    if (m === 'zip' || m === 'direct') return m;
+  } catch {
+    // ignore
+  }
+  return 'zip';
+}
+
+function loadAutoBackup(): boolean {
+  try {
+    const v = window.localStorage.getItem(AUTO_BACKUP_KEY);
+    return v !== 'false';
+  } catch {
+    return true;
   }
 }
 
@@ -205,6 +226,24 @@ export default function App() {
   const [playerPresets, setPlayerPresets] = useState<PlayerStatPreset[]>(() => loadPlayerPresets());
   const [passivePresets, setPassivePresets] = useState<PassivePreset[]>(() => loadPassivePresets());
   const [activePresets, setActivePresets] = useState<ActiveSkillPreset[]>(() => loadActivePresets());
+  const [saveMode, setSaveMode] = useState<'zip' | 'direct'>(() => loadSaveMode());
+  const [autoBackup, setAutoBackup] = useState<boolean>(() => loadAutoBackup());
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SAVE_MODE_KEY, saveMode);
+    } catch {
+      // ignore
+    }
+  }, [saveMode]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(AUTO_BACKUP_KEY, String(autoBackup));
+    } catch {
+      // ignore
+    }
+  }, [autoBackup]);
 
   const snapshotRef = useRef<HistorySnapshot>({
     world,
@@ -643,11 +682,18 @@ export default function App() {
     }
 
     if (world.sessionId) {
-      setLoadingLabel('Writing patched .sav files & creating backup…');
+      setLoadingLabel(
+        saveMode === 'direct'
+          ? 'Writing directly to original save files & backing up…'
+          : 'Writing patched .sav files & creating backup…',
+      );
       setLoading(true);
       try {
         const worldPayload: WorldSaveState = { ...world, experimentalMode };
-        const data = await saveWorldChanges(world.sessionId, worldPayload);
+        const data = await saveWorldChanges(world.sessionId, worldPayload, {
+          directWrite: saveMode === 'direct',
+          autoBackup,
+        });
         if (!data.ok) {
           notify(data.error || 'Failed writing .sav changes.');
           return;
@@ -655,7 +701,14 @@ export default function App() {
         const savedSnapshot = data.backupPath ? { ...world, backupPath: data.backupPath } : world;
         setWorld(savedSnapshot);
         setBaselineWorld(savedSnapshot);
-        if (data.downloadUrl) {
+
+        if (saveMode === 'direct') {
+          notify(
+            data.backupPath
+              ? `Successfully updated original save files directly on disk (backup: ${data.backupPath}).`
+              : 'Successfully updated original save files directly on disk.',
+          );
+        } else if (data.downloadUrl) {
           try {
             const dlRes = await fetch(resolveDownloadUrl(data.downloadUrl));
             if (!dlRes.ok) {
@@ -2055,6 +2108,20 @@ export default function App() {
               );
               return next;
             });
+          }}
+          saveMode={saveMode}
+          onChangeSaveMode={(m) => {
+            setSaveMode(m);
+            notify(
+              m === 'direct'
+                ? 'Save Mode set to Direct In-Place Write (updates original files on disk).'
+                : 'Save Mode set to ZIP Download Archive (prepares downloadable ZIP).',
+            );
+          }}
+          autoBackup={autoBackup}
+          onChangeAutoBackup={(enabled) => {
+            setAutoBackup(enabled);
+            notify(enabled ? 'Automatic save backups enabled.' : 'Automatic save backups disabled.');
           }}
           hasWorld={Boolean(world)}
           saveHealth={saveHealth}

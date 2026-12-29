@@ -154,11 +154,17 @@ export async function attachPlayerFiles(
 export async function saveWorldChanges(
   sessionId: string,
   world: WorldSaveState,
+  opts?: { directWrite?: boolean; autoBackup?: boolean },
 ): Promise<SaveChangesResponse | SaveApiError> {
   const res = await fetch(`${API_BASE_URL}/save`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sessionId, world }),
+    body: JSON.stringify({
+      sessionId,
+      world,
+      directWrite: opts?.directWrite,
+      autoBackup: opts?.autoBackup,
+    }),
   });
   const data = (await res.json()) as unknown;
   if (!res.ok || !(data as { ok?: boolean })?.ok) {

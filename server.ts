@@ -308,6 +308,34 @@ function createBackup(filePath: string): string | null {
   return bakPath;
 }
 
+function safeInPlaceWrite(srcPath: string, destPath: string, retries = 3): void {
+  const destDir = path.dirname(destPath);
+  fs.mkdirSync(destDir, { recursive: true });
+  const tmpPath = path.join(destDir, `.${path.basename(destPath)}.tmp.${Date.now()}`);
+  fs.copyFileSync(srcPath, tmpPath);
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < retries; attempt++) {
+    try {
+      fs.copyFileSync(tmpPath, destPath);
+      fs.rmSync(tmpPath, { force: true });
+      return;
+    } catch (err) {
+      lastErr = err;
+      const start = Date.now();
+      while (Date.now() - start < 120) {}
+    }
+  }
+  fs.rmSync(tmpPath, { force: true });
+  const e = lastErr as NodeJS.ErrnoException;
+  if (e && (e.code === 'EACCES' || e.code === 'EPERM' || e.code === 'EBUSY')) {
+    throw Object.assign(
+      new Error(`Cannot write ${path.basename(destPath)}: file is locked by another program (is Palworld running?). Please close Palworld and try again.`),
+      { code: 'FILE_LOCKED' },
+    );
+  }
+  throw lastErr;
+}
+
 function validateSafeDirectory(inputPath: string): string {
   const trimmed = inputPath.trim();
   if (!trimmed) {
@@ -612,19 +640,25 @@ async function handleSaveWrite(req: express.Request, res: express.Response): Pro
 
   const payloadPath = path.join(TEMP_ROOT, `payload-${sessionId}.json`);
   const gpsPayloadPath = path.join(TEMP_ROOT, `gps-payload-${sessionId}.json`);
+  const autoBackup = req.body?.autoBackup !== false;
+
   try {
-    let backupPath: string;
-    try {
-      backupPath = createDirectoryBackup(session.dirPath, 'pre-save');
-    } catch (err) {
-      const e = err as NodeJS.ErrnoException;
-      const locked = e.code === 'EACCES' || e.code === 'EPERM' || e.code === 'EBUSY';
-      res.status(locked ? 423 : 500).json({
-        ok: false,
-        code: locked ? 'FILE_LOCKED' : 'BACKUP_FAILED',
-        error: `Cannot back up save file before writing: ${e.message}`,
-      });
-      return;
+    let backupPath: string | undefined;
+    const backups: string[] = [];
+    if (autoBackup) {
+      try {
+        backupPath = createDirectoryBackup(session.dirPath, 'pre-save');
+        backups.push(backupPath);
+      } catch (err) {
+        const e = err as NodeJS.ErrnoException;
+        const locked = e.code === 'EACCES' || e.code === 'EPERM' || e.code === 'EBUSY';
+        res.status(locked ? 423 : 500).json({
+          ok: false,
+          code: locked ? 'FILE_LOCKED' : 'BACKUP_FAILED',
+          error: `Cannot back up save file before writing: ${e.message}`,
+        });
+        return;
+      }
     }
 
     const modifiedFiles: string[] = [];
@@ -651,7 +685,7 @@ async function handleSaveWrite(req: express.Request, res: express.Response): Pro
         ok: true,
         mode: session.origin,
         backupPath,
-        backups: [backupPath],
+        backups,
         modifiedFiles,
         downloadUrl: `/api/download/${session.id}`,
       });
@@ -660,8 +694,7 @@ async function handleSaveWrite(req: express.Request, res: express.Response): Pro
 
     fs.writeFileSync(payloadPath, JSON.stringify({ world }), 'utf8');
 
-    const backups: string[] = [backupPath];
-    if (session.origin === 'folder') {
+    if (autoBackup && session.origin === 'folder') {
       const levelBak = createBackup(path.join(session.dirPath, 'Level.sav'));
       if (levelBak) backups.push(levelBak);
       const playersDir = path.join(session.dirPath, 'Players');
@@ -672,6 +705,11 @@ async function handleSaveWrite(req: express.Request, res: express.Response): Pro
             if (pBak) backups.push(pBak);
           }
         }
+      }
+      const gpsFile = path.join(session.dirPath, 'GlobalPalStorage.sav');
+      if (fs.existsSync(gpsFile)) {
+        const gBak = createBackup(gpsFile);
+        if (gBak) backups.push(gBak);
       }
     }
 
@@ -740,20 +778,34 @@ async function handleSaveWrite(req: express.Request, res: express.Response): Pro
       }
     }
 
+    const directWrite = Boolean(req.body.directWrite);
+    if (directWrite && session.origin === 'folder' && fs.existsSync(session.dirPath)) {
+      const fileMap = collectExportFiles(session);
+      for (const [relPath, absPath] of fileMap.entries()) {
+        const targetPath = path.resolve(session.dirPath, relPath);
+        if (fs.existsSync(absPath) && targetPath.startsWith(path.resolve(session.dirPath))) {
+          safeInPlaceWrite(absPath, targetPath);
+        }
+      }
+    }
+
     res.json({
       ok: true,
       mode: session.origin,
       backupPath,
       backups,
       modifiedFiles,
-      downloadUrl: session.origin === 'upload' ? `/api/download/${session.id}` : undefined,
+      directWritten: directWrite && session.origin === 'folder',
+      downloadUrl: (!directWrite || session.origin !== 'folder') ? `/api/download/${session.id}` : undefined,
     });
   } catch (err) {
     fs.rmSync(payloadPath, { force: true });
     fs.rmSync(gpsPayloadPath, { force: true });
-    res.status(500).json({
+    const e = err as NodeJS.ErrnoException;
+    const isLocked = e.code === 'FILE_LOCKED' || e.code === 'EACCES' || e.code === 'EPERM' || e.code === 'EBUSY';
+    res.status(isLocked ? 423 : 500).json({
       ok: false,
-      code: 'SAVE_ERROR',
+      code: isLocked ? 'FILE_LOCKED' : 'SAVE_ERROR',
       error: err instanceof Error ? err.message : 'Failed writing .sav output.',
     });
   }
