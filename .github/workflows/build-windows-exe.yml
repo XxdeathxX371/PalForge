@@ -35,7 +35,7 @@ jobs:
           python -c "import ooz; print('pyooz OK:', ooz.__file__)"
 
       - name: Install Node dependencies
-        run: npm install
+        run: npm install --legacy-peer-deps
 
       - name: Type check
         run: npm run lint
@@ -58,7 +58,7 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
-          npm install --no-save electron electron-builder
+          npm install --no-save --legacy-peer-deps electron electron-builder
           npx electron-builder --win --x64
 
       - name: Upload Windows EXE artifacts

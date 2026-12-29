@@ -8,7 +8,7 @@ python -m pip install pyinstaller pyooz
 python -c "import ooz; print('pyooz OK:', ooz.__file__)"
 
 Write-Host "==> Installing Node dependencies..." -ForegroundColor Cyan
-npm install
+npm install --legacy-peer-deps
 
 Write-Host "==> Generating PalForge desktop icons..." -ForegroundColor Cyan
 python scripts/generate_icons.py
@@ -24,7 +24,7 @@ Write-Host "==> Smoke-testing palforge-bridge.exe..." -ForegroundColor Cyan
 
 Write-Host "==> Packaging Electron Windows installer & portable .exe..." -ForegroundColor Cyan
 $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
-npm install --no-save electron electron-builder
+npm install --no-save --legacy-peer-deps electron electron-builder
 npx electron-builder --win --x64
 
 Write-Host "==> Done! Check the .\release\ folder for your .exe files." -ForegroundColor Green
