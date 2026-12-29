@@ -1144,12 +1144,14 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '50mb' }));
 
-  const healthHandler = async (_req: express.Request, res: express.Response) => {
+  const saveHealthHandler = async (_req: express.Request, res: express.Response) => {
     const result = await runBridge(['check']);
     res.json(result);
   };
-  app.get('/api/health', healthHandler);
-  app.get('/api/save/health', healthHandler);
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true });
+  });
+  app.get('/api/save/health', saveHealthHandler);
 
   app.post('/api/load', upload.array('files', 256), async (req, res) => {
     if (req.is('application/json')) {
