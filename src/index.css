@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    background-color: #f6f8fb;
+    color: #0f172a;
+  }
+
+  html.dark body {
+    background-color: #0b0f17;
+    color: #f1f5f9;
+  }
+}
+
+.studio-canvas {
+  background-color: #f6f8fb;
+  background-image:
+    radial-gradient(circle at 18% 0%, rgba(59, 130, 246, 0.08), transparent 42%),
+    radial-gradient(circle at 82% 8%, rgba(14, 165, 233, 0.06), transparent 36%),
+    linear-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+}
+
+html.dark .studio-canvas {
+  background-color: #0b0f17;
+  background-image:
+    radial-gradient(circle at 18% 0%, rgba(59, 130, 246, 0.14), transparent 44%),
+    radial-gradient(circle at 82% 8%, rgba(16, 185, 129, 0.07), transparent 36%),
+    linear-gradient(rgba(30, 41, 59, 0.35) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(30, 41, 59, 0.35) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+}
+
+html.dark * {
+  scrollbar-color: rgba(71, 85, 105, 0.55) transparent;
+}
